@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ใบงาน 1.3: การจำลองค้นหาสัญลักษณ์ (Symbol Hunt Simulator)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700;800&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Sarabun', sans-serif; background-color: #0f172a; }
+        h1, h2, h3, .font-heading { font-family: 'Kanit', sans-serif; }
+        .animate-in { animation: fadeIn 0.4s ease-out forwards; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        
+        /* Interactive Hotspots */
+        .hotspot {
+            cursor: pointer;
+            transition: all 0.2s ease-in-out;
+        }
+        .hotspot:hover rect, .hotspot:hover circle {
+            fill: rgba(59, 130, 246, 0.2); /* Blue tint on hover */
+            stroke: #3b82f6;
+            stroke-width: 2;
+            stroke-dasharray: 4,4;
+        }
+        .hotspot.found rect, .hotspot.found circle {
+            fill: rgba(16, 185, 129, 0.2); /* Green tint when found */
+            stroke: #10b981;
+            stroke-width: 3;
+            stroke-dasharray: none;
+        }
+        
+        /* Pulse animation for hints */
+        @keyframes pulse-hint {
+            0% { stroke: rgba(245, 158, 11, 0); stroke-width: 2; }
+            50% { stroke: rgba(245, 158, 11, 1); stroke-width: 4; fill: rgba(245, 158, 11, 0.1); }
+            100% { stroke: rgba(245, 158, 11, 0); stroke-width: 2; }
+        }
+        .hint-active rect, .hint-active circle {
+            animation: pulse-hint 1.5s infinite;
+        }
+    </style>
+</head>
+<body class="min-h-screen p-4 md:p-8 flex items-center justify-center">
+
+    <!-- MAIN APP CONTAINER -->
+    <div id="app-container" class="w-full max-w-6xl mx-auto bg-slate-50 rounded-2xl shadow-2xl overflow-hidden flex flex-col md:flex-row relative border-4 border-slate-700">
+        
+        <!-- ========================================== -->
+        <!-- SIMULATION SCREEN (Left + Right Panels)      -->
+        <!-- ========================================== -->
+        <div id="simulation-screen" class="w-full flex flex-col md:flex-row">
+            
+            <!-- LEFT PANEL: Info & Controls -->
+            <div class="w-full md:w-5/12 bg-white p-6 md:p-8 flex flex-col border-r border-slate-200 shadow-sm z-10 relative">
+                <div class="mb-5">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-bold text-blue-600 tracking-widest uppercase">ใบงานปฏิบัติการที่ 1.3</span>
+                        <span id="progress-counter" class="bg-indigo-100 text-indigo-800 text-xs font-bold px-3 py-1 rounded-full border border-indigo-200">
+                            ภารกิจที่ 1 / 5
+                        </span>
+                    </div>
+                    <h1 class="font-heading text-3xl font-extrabold text-slate-800 mb-2 leading-tight">Symbol Hunt <br><span class="text-xl text-slate-500">ถอดรหัสสัญลักษณ์เครื่องมือวัด</span></h1>
+                    <p class="text-slate-600 text-sm mt-2 leading-relaxed border-l-4 border-indigo-500 pl-3">
+                        คลิกที่บริเวณตัวเครื่องมัลติมิเตอร์ (ด้านขวา) เพื่อค้นหาสัญลักษณ์ที่ตรงกับภารกิจที่ได้รับมอบหมาย
+                    </p>
+                </div>
+
+                <!-- Mission Card -->
+                <div class="bg-indigo-50 border-2 border-indigo-200 p-5 mb-4 rounded-xl shadow-sm relative overflow-hidden transition-all duration-300" id="mission-card">
+                    <div class="absolute top-0 right-0 p-3 opacity-10">
+                        <i data-lucide="target" class="w-16 h-16"></i>
+                    </div>
+                    <h3 class="font-heading font-bold text-indigo-900 text-sm mb-1 uppercase tracking-wider flex items-center">
+                        <i data-lucide="search" class="w-4 h-4 mr-1.5"></i> ภารกิจปัจจุบัน:
+                    </h3>
+                    <p id="mission-target" class="text-indigo-700 font-bold text-xl mb-1">-</p>
+                    <p id="mission-hint" class="text-indigo-600 text-sm opacity-80">-</p>
+                </div>
+
+                <!-- Feedback Area (Hidden by default) -->
+                <div id="feedback-area" class="hidden flex-col flex-grow bg-slate-50 border border-slate-200 rounded-xl p-5 shadow-inner animate-in mb-4">
+                    <div id="feedback-header" class="flex items-center mb-3 pb-3 border-b border-slate-200">
+                        <div id="feedback-icon" class="w-10 h-10 rounded-full flex items-center justify-center mr-3 text-white"></div>
+                        <h3 id="feedback-title" class="font-heading font-bold text-lg">Title</h3>
+                    </div>
+                    <p id="feedback-desc" class="text-slate-700 text-sm leading-relaxed mb-4 flex-grow">Description</p>
+                    
+                    <button id="btn-next" onclick="nextMission()" class="bg-slate-800 hover:bg-slate-900 text-white font-bold py-3 w-full rounded-lg shadow-md transition-colors flex items-center justify-center">
+                        ทำภารกิจต่อไป <i data-lucide="arrow-right" class="w-4 h-4 ml-2"></i>
+                    </button>
+                </div>
+                
+                <div class="mt-auto pt-4 flex justify-between items-center text-xs text-slate-400">
+                    <button id="btn-help" onclick="showHint()" class="text-amber-600 hover:text-amber-700 font-bold flex items-center px-3 py-1.5 bg-amber-50 rounded-lg transition-colors border border-amber-200">
+                        <i data-lucide="lightbulb" class="w-4 h-4 mr-1"></i> ขอคำใบ้ (ช่วยเหลือ)
+                    </button>
+                    <span id="mistake-counter">ตอบผิด: 0 ครั้ง</span>
+                </div>
+            </div>
+
+            <!-- RIGHT PANEL: Simulation Stage (SVG) -->
+            <div class="w-full md:w-7/12 p-6 bg-slate-200 flex flex-col relative overflow-hidden items-center justify-center">
+                <!-- Background Pattern -->
+                <div class="absolute inset-0 opacity-10" style="background-image: radial-gradient(#334155 1px, transparent 1px); background-size: 20px 20px;"></div>
+
+                <div class="relative z-10 w-full max-w-lg drop-shadow-2xl">
+                    <!-- SVG Multimeter -->
+                    <svg viewBox="0 0 500 650" class="w-full h-auto">
+                        <!-- ตัวเครื่องหลัก -->
+                        <rect x="50" y="30" width="400" height="590" rx="30" fill="#f59e0b" stroke="#b45309" stroke-width="4"/> <!-- ขอบยางกันกระแทกสีเหลือง -->
+                        <rect x="65" y="45" width="370" height="560" rx="20" fill="#1e293b" stroke="#0f172a" stroke-width="2"/> <!-- ตัวเครื่องสีเทาเข้ม -->
+                        
+                        <!-- โลโก้แบรนด์ -->
+                        <text x="250" y="75" font-family="Arial" font-size="18" fill="#cbd5e1" font-weight="bold" text-anchor="middle" letter-spacing="2">TECH-METER</text>
+                        <text x="250" y="90" font-family="Arial" font-size="10" fill="#94a3b8" text-anchor="middle">TRUE RMS MULTIMETER</text>
+
+                        <!-- หน้าจอ LCD -->
+                        <rect x="100" y="110" width="300" height="100" rx="8" fill="#e2e8f0" stroke="#64748b" stroke-width="4"/>
+                        <rect x="105" y="115" width="290" height="90" rx="4" fill="#f8fafc" opacity="0.6"/>
+                        <text x="380" y="180" font-family="monospace" font-size="64" fill="#0f172a" text-anchor="end" font-weight="bold">0.00</text>
+                        <text x="380" y="135" font-family="Arial" font-size="14" fill="#0f172a" text-anchor="end" font-weight="bold">AUTO AC</text>
+                        <text x="380" y="195" font-family="Arial" font-size="16" fill="#0f172a" text-anchor="end" font-weight="bold">V</text>
+
+                        <!-- ปุ่มกดต่างๆ -->
+                        <rect x="100" y="230" width="60" height="25" rx="12" fill="#3b82f6" />
+                        <text x="130" y="247" font-family="Arial" font-size="10" fill="white" text-anchor="middle" font-weight="bold">HOLD</text>
+                        
+                        <rect x="180" y="230" width="60" height="25" rx="12" fill="#ef4444" />
+                        <text x="210" y="247" font-family="Arial" font-size="10" fill="white" text-anchor="middle" font-weight="bold">RANGE</text>
+
+                        <rect x="260" y="230" width="60" height="25" rx="12" fill="#f59e0b" />
+                        <text x="290" y="247" font-family="Arial" font-size="10" fill="white" text-anchor="middle" font-weight="bold">REL</text>
+
+                        <rect x="340" y="230" width="60" height="25" rx="12" fill="#64748b" />
+                        <text x="370" y="247" font-family="Arial" font-size="10" fill="white" text-anchor="middle" font-weight="bold">Hz/MAX</text>
+
+                        <!-- สวิตช์ปรับย่านวัด (Rotary Dial) -->
+                        <circle cx="250" cy="360" r="70" fill="#334155" stroke="#0f172a" stroke-width="4"/>
+                        <circle cx="250" cy="360" r="50" fill="#475569"/>
+                        <polygon points="240,360 260,360 250,295" fill="#f8fafc" /> <!-- Pointer -->
+                        
+                        <!-- ย่านวัดรอบๆ Dial -->
+                        <text x="250" y="275" font-family="Arial" font-size="14" fill="white" font-weight="bold" text-anchor="middle">OFF</text>
+                        <text x="300" y="285" font-family="Arial" font-size="16" fill="white" font-weight="bold">V~</text>
+                        <text x="330" y="320" font-family="Arial" font-size="16" fill="white" font-weight="bold">V-</text>
+                        <text x="340" y="365" font-family="Arial" font-size="16" fill="white" font-weight="bold">mV</text>
+                        <text x="330" y="410" font-family="Arial" font-size="16" fill="white" font-weight="bold">Ω</text>
+                        
+                        <!-- สัญลักษณ์ไดโอด/ความต่อเนื่อง (Diode/Continuity) -->
+                        <g transform="translate(170, 400)">
+                            <path d="M 0 0 L 15 -10 L 15 10 Z" fill="none" stroke="white" stroke-width="2"/>
+                            <line x1="15" y1="-10" x2="15" y2="10" stroke="white" stroke-width="2"/>
+                            <line x1="-5" y1="0" x2="0" y2="0" stroke="white" stroke-width="2"/>
+                            <line x1="15" y1="0" x2="20" y2="0" stroke="white" stroke-width="2"/>
+                            <path d="M 25 -5 A 8 8 0 0 1 25 5 M 30 -8 A 12 12 0 0 1 30 8" fill="none" stroke="white" stroke-width="2"/>
+                        </g>
+
+                        <!-- ============================================== -->
+                        <!-- HOTSPOTS (Clickable Areas containing Symbols)  -->
+                        <!-- ============================================== -->
+
+                        <!-- 1. CAT III 1000V (Measurement Category) -->
+                        <g id="hs-cat" class="hotspot" onclick="checkSymbol('hs-cat')">
+                            <rect x="180" y="455" width="140" height="30" fill="transparent" stroke="transparent" rx="4"/>
+                            <text x="250" y="475" font-family="Arial" font-size="14" fill="#cbd5e1" font-weight="bold" text-anchor="middle">CAT III 1000V</text>
+                        </g>
+
+                        <!-- 2. Double Insulation (Square in Square) -->
+                        <g id="hs-insulation" class="hotspot" onclick="checkSymbol('hs-insulation')">
+                            <rect x="90" y="450" width="40" height="40" fill="transparent" stroke="transparent" rx="4"/>
+                            <rect x="100" y="460" width="20" height="20" fill="none" stroke="#cbd5e1" stroke-width="2"/>
+                            <rect x="105" y="465" width="10" height="10" fill="none" stroke="#cbd5e1" stroke-width="2"/>
+                        </g>
+
+                        <!-- 3. Caution / Manual (Exclamation Triangle) -->
+                        <g id="hs-caution" class="hotspot" onclick="checkSymbol('hs-caution')">
+                            <rect x="370" y="450" width="40" height="40" fill="transparent" stroke="transparent" rx="4"/>
+                            <polygon points="390,455 375,480 405,480" fill="none" stroke="#cbd5e1" stroke-width="2" stroke-linejoin="round"/>
+                            <line x1="390" y1="462" x2="390" y2="472" stroke="#cbd5e1" stroke-width="2" stroke-linecap="round"/>
+                            <circle cx="390" cy="476" r="1.5" fill="#cbd5e1"/>
+                        </g>
+
+                        <!-- 4. Earth Ground (สายดิน) -->
+                        <g id="hs-ground" class="hotspot" onclick="checkSymbol('hs-ground')">
+                            <rect x="235" y="485" width="30" height="30" fill="transparent" stroke="transparent" rx="4"/>
+                            <line x1="250" y1="490" x2="250" y2="500" stroke="#cbd5e1" stroke-width="2"/>
+                            <line x1="240" y1="500" x2="260" y2="500" stroke="#cbd5e1" stroke-width="2"/>
+                            <line x1="244" y1="505" x2="256" y2="505" stroke="#cbd5e1" stroke-width="2"/>
+                            <line x1="248" y1="510" x2="252" y2="510" stroke="#cbd5e1" stroke-width="2"/>
+                        </g>
+
+                        <!-- 5. Fused Protection (สัญลักษณ์ฟิวส์) บริเวณพอร์ต 10A -->
+                        <g id="hs-fuse" class="hotspot" onclick="checkSymbol('hs-fuse')">
+                            <rect x="100" y="500" width="60" height="30" fill="transparent" stroke="transparent" rx="4"/>
+                            <rect x="115" y="510" width="30" height="10" fill="none" stroke="#cbd5e1" stroke-width="2"/>
+                            <line x1="105" y1="515" x2="155" y2="515" stroke="#cbd5e1" stroke-width="2"/>
+                            <text x="130" y="505" font-family="Arial" font-size="10" fill="#cbd5e1" text-anchor="middle">FUSED</text>
+                        </g>
+
+                        <!-- Ports (Just visual, not hotspots for this hunt) -->
+                        <circle cx="130" cy="555" r="20" fill="#020617" stroke="#cbd5e1" stroke-width="3"/> <!-- 10A -->
+                        <circle cx="130" cy="555" r="10" fill="black" />
+                        <text x="130" y="595" font-family="Arial" font-size="14" fill="white" font-weight="bold" text-anchor="middle">10A</text>
+
+                        <circle cx="210" cy="555" r="20" fill="#020617" stroke="#cbd5e1" stroke-width="3"/> <!-- mA -->
+                        <circle cx="210" cy="555" r="10" fill="black" />
+                        <text x="210" y="595" font-family="Arial" font-size="14" fill="white" font-weight="bold" text-anchor="middle">mA</text>
+
+                        <circle cx="290" cy="555" r="20" fill="#020617" stroke="#cbd5e1" stroke-width="3"/> <!-- COM -->
+                        <circle cx="290" cy="555" r="10" fill="black" />
+                        <text x="290" y="595" font-family="Arial" font-size="14" fill="white" font-weight="bold" text-anchor="middle">COM</text>
+
+                        <circle cx="370" cy="555" r="20" fill="#020617" stroke="#ef4444" stroke-width="4"/> <!-- V/Ω -->
+                        <circle cx="370" cy="555" r="10" fill="black" />
+                        <text x="370" y="595" font-family="Arial" font-size="14" fill="#ef4444" font-weight="bold" text-anchor="middle">V/Ω</text>
+
+                        <!-- Connector lines for COM and Ground -->
+                        <path d="M 290 530 L 290 515 L 250 515" fill="none" stroke="#cbd5e1" stroke-width="2"/>
+                    </svg>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========================================== -->
+        <!-- COMPLETION SCREEN (Hidden by default)        -->
+        <!-- ========================================== -->
+        <div id="completion-screen" class="hidden w-full flex items-center justify-center p-8 md:p-16 bg-white z-20">
+            <div class="max-w-3xl w-full text-center">
+                <div class="w-24 h-24 bg-indigo-100 text-indigo-600 rounded-full flex items-center justify-center mx-auto mb-6 shadow-inner">
+                    <i data-lucide="award" class="w-12 h-12"></i>
+                </div>
+                <h2 class="font-heading text-3xl font-extrabold text-slate-800 mb-4">ภารกิจถอดรหัสสัญลักษณ์สำเร็จ!</h2>
+                <p class="text-xl text-slate-600 mb-8">คุณสามารถระบุและเข้าใจความหมายของสัญลักษณ์ความปลอดภัยบนเครื่องมือวัดได้ครบถ้วน</p>
+                
+                <div class="grid grid-cols-2 gap-4 mb-8">
+                    <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-4">
+                        <div class="text-sm font-bold text-emerald-600 uppercase mb-1">สัญลักษณ์ที่พบ</div>
+                        <div class="font-heading text-4xl font-black text-emerald-700">5 <span class="text-xl text-emerald-500">/ 5</span></div>
+                    </div>
+                    <div class="bg-red-50 border border-red-200 rounded-xl p-4">
+                        <div class="text-sm font-bold text-red-600 uppercase mb-1">ข้อผิดพลาด</div>
+                        <div class="font-heading text-4xl font-black text-red-700" id="final-mistakes">0 <span class="text-xl text-red-500">ครั้ง</span></div>
+                    </div>
+                </div>
+                
+                <div class="bg-slate-800 rounded-2xl p-6 text-left mb-10 relative overflow-hidden shadow-lg">
+                    <div class="absolute -right-4 -bottom-4 opacity-10">
+                        <i data-lucide="book-open" class="w-48 h-48 text-white"></i>
+                    </div>
+                    <h3 class="font-heading font-bold text-white text-lg mb-3 flex items-center relative z-10"><i data-lucide="info" class="w-5 h-5 mr-2 text-indigo-400"></i> ทำไมต้องอ่านสัญลักษณ์ก่อนใช้งาน?</h3>
+                    <p class="text-slate-300 text-sm leading-relaxed relative z-10">
+                        เครื่องมือวัดแต่ละรุ่นถูกออกแบบมาเพื่อทนแรงดันและสภาพแวดล้อมที่ต่างกัน การละเลยสัญลักษณ์อย่าง <strong>CAT Rating</strong> หรือคำเตือน <strong>Warning</strong> อาจนำไปสู่อุบัติเหตุร้ายแรง เช่น อาร์คแฟลช (Arc Flash) หรือการช็อตข้ามเฟส ช่างเทคนิคที่ดีต้อง "อ่านมิเตอร์ให้ขาด ก่อนวัดไฟจริง" เสมอ
+                    </p>
+                </div>
+
+                <button onclick="resetSimulation()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-4 px-8 rounded-xl w-full flex items-center justify-center transition-all shadow-md hover:shadow-lg max-w-sm mx-auto active:scale-95">
+                    <i data-lucide="rotate-ccw" class="w-5 h-5 mr-2"></i> ทำภารกิจใหม่อีกครั้ง
+                </button>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- JAVASCRIPT LOGIC -->
+    <script>
+        // ข้อมูลภารกิจ
+        const missions = [
+            {
+                id: 'hs-cat',
+                title: 'พิกัดความปลอดภัย (CAT Rating)',
+                hintText: 'หาตัวอักษรที่ระบุถึง Category และแรงดันไฟฟ้าสูงสุด',
+                successTitle: 'พบสัญลักษณ์: CAT III 1000V',
+                successDesc: 'หมวดหมู่การวัดแรงดันชั่วครู่ (Measurement Category) CAT III บ่งบอกว่ามิเตอร์นี้ออกแบบมาให้ปลอดภัยสำหรับการวัดในระดับ "แผงจ่ายไฟหลักในอาคาร" ทนแรงดันกระชากได้สูงมาก'
+            },
+            {
+                id: 'hs-insulation',
+                title: 'ฉนวนคู่ (Double Insulation)',
+                hintText: 'หาสัญลักษณ์รูป "สี่เหลี่ยมจัตุรัสซ้อนกัน"',
+                successTitle: 'พบสัญลักษณ์: ฉนวนคู่ (Class II)',
+                successDesc: 'หมายความว่าเครื่องมือตัวนี้มีการหุ้มฉนวนป้องกันไฟฟ้าถึง 2 ชั้น (Basic + Supplementary) ผู้ใช้งานจึงปลอดภัยจากไฟรั่วโดยไม่จำเป็นต้องมีสายกราวด์ที่ตัวโครงเครื่อง'
+            },
+            {
+                id: 'hs-fuse',
+                title: 'การป้องกันด้วยฟิวส์ (Fused)',
+                hintText: 'หาคำว่า FUSED หรือสัญลักษณ์รูปเส้นลวดที่มีเส้นทับตรงกลาง บริเวณช่องเสียบสาย',
+                successTitle: 'พบสัญลักษณ์: มีฟิวส์ป้องกัน',
+                successDesc: 'เป็นสัญลักษณ์เตือนว่าช่องวัดกระแส (10A หรือ mA) นี้มี "ฟิวส์" ตัดวงจรอยู่ภายใน หากวัดกระแสเกินกว่าพิกัด ฟิวส์จะขาดเพื่อป้องกันแผงวงจรหลักเสียหาย'
+            },
+            {
+                id: 'hs-ground',
+                title: 'สายดิน / กราวด์อ้างอิง (Earth Ground)',
+                hintText: 'หาสัญลักษณ์รูปเส้นตรงแนวนอน 3 เส้นที่ลดหลั่นกันลงมาเป็นรูปสามเหลี่ยม',
+                successTitle: 'พบสัญลักษณ์: จุดอ้างอิงกราวด์',
+                successDesc: 'สัญลักษณ์นี้เชื่อมโยงกับพอร์ต COM (Common) บ่งบอกว่าจุดนี้คือจุดอ้างอิงศักย์ไฟฟ้าเป็นศูนย์ (0V Reference) สำหรับการวัดแรงดันทั้งหมด'
+            },
+            {
+                id: 'hs-caution',
+                title: 'ระวังอันตราย / ให้อ่านคู่มือ (Caution)',
+                hintText: 'หาสัญลักษณ์รูป "เครื่องหมายอัศเจรีย์ (!) อยู่ในสามเหลี่ยม"',
+                successTitle: 'พบสัญลักษณ์: Caution / Refer to Manual',
+                successDesc: 'เป็นการเตือนทางวิศวกรรมว่า "ก่อนใช้งานช่องนี้ หรือฟังก์ชันนี้ ให้กลับไปอ่านคู่มือผู้ใช้งาน (User Manual) อย่างละเอียด" เพราะอาจมีอันตรายหรือข้อจำกัดซ่อนอยู่'
+            }
+        ];
+
+        let currentMissionIndex = 0;
+        let mistakes = 0;
+        let simulationComplete = false;
+        let hintActive = false;
+
+        function renderMission() {
+            const m = missions[currentMissionIndex];
+            
+            // อัปเดต UI ภารกิจ
+            document.getElementById('progress-counter').textContent = `ภารกิจที่ ${currentMissionIndex + 1} / ${missions.length}`;
+            document.getElementById('mission-target').textContent = m.title;
+            document.getElementById('mission-hint').textContent = 'คลิกที่แผงมิเตอร์เพื่อค้นหา...';
+            
+            // รีเซ็ตสถานะ
+            document.getElementById('feedback-area').classList.add('hidden');
+            document.getElementById('feedback-area').classList.remove('flex');
+            document.getElementById('mission-card').classList.remove('opacity-50', 'scale-95');
+            
+            // ล้าง hint
+            document.querySelectorAll('.hotspot').forEach(el => el.classList.remove('hint-active'));
+            hintActive = false;
+
+            // เปิดให้กด hotspot ที่ยังไม่เจอได้
+            document.querySelectorAll('.hotspot:not(.found)').forEach(el => {
+                el.style.pointerEvents = 'auto';
+            });
+        }
+
+        function checkSymbol(clickedId) {
+            if (simulationComplete) return;
+
+            const currentMission = missions[currentMissionIndex];
+            const feedbackArea = document.getElementById('feedback-area');
+            const feedbackIcon = document.getElementById('feedback-icon');
+            const feedbackTitle = document.getElementById('feedback-title');
+            const feedbackDesc = document.getElementById('feedback-desc');
+            const missionCard = document.getElementById('mission-card');
+
+            // ลบ hint หากเปิดอยู่
+            document.getElementById(currentMission.id).classList.remove('hint-active');
+
+            if (clickedId === currentMission.id) {
+                // ตอบถูก (Found)
+                const targetElement = document.getElementById(clickedId);
+                targetElement.classList.add('found');
+                targetElement.style.pointerEvents = 'none'; // ไม่ให้กดซ้ำ
+
+                // อัปเดต Feedback (Success)
+                feedbackIcon.innerHTML = '<i data-lucide="check" class="w-6 h-6"></i>';
+                feedbackIcon.className = 'w-10 h-10 rounded-full flex items-center justify-center mr-3 text-white bg-emerald-500 shadow-md';
+                feedbackTitle.textContent = currentMission.successTitle;
+                feedbackTitle.className = 'font-heading font-bold text-lg text-emerald-700';
+                feedbackDesc.innerHTML = `<strong>ความหมายทางวิศวกรรม:</strong> ${currentMission.successDesc}`;
+                
+                // หด Mission card ลง
+                missionCard.classList.add('opacity-50', 'scale-95');
+                
+                // แสดงปุ่ม Next ถ้ายังไม่จบ
+                const btnNext = document.getElementById('btn-next');
+                if (currentMissionIndex < missions.length - 1) {
+                    btnNext.innerHTML = 'ทำภารกิจต่อไป <i data-lucide="arrow-right" class="w-4 h-4 ml-2"></i>';
+                    btnNext.onclick = nextMission;
+                } else {
+                    btnNext.innerHTML = 'ดูสรุปผลการฝึกปฏิบัติ <i data-lucide="award" class="w-4 h-4 ml-2"></i>';
+                    btnNext.onclick = finishSimulation;
+                }
+
+                // บล็อกการคลิกอื่นๆ ชั่วคราว
+                document.querySelectorAll('.hotspot:not(.found)').forEach(el => {
+                    el.style.pointerEvents = 'none';
+                });
+
+            } else {
+                // ตอบผิด (Wrong Location)
+                mistakes++;
+                document.getElementById('mistake-counter').textContent = `ตอบผิด: ${mistakes} ครั้ง`;
+                
+                // กระตุกหน้าจอเบาๆ (Error feedback)
+                const svgContainer = document.querySelector('svg');
+                svgContainer.classList.add('translate-x-1', 'border-red-500');
+                setTimeout(() => svgContainer.classList.remove('translate-x-1', 'translate-x-[-4px]', 'border-red-500'), 150);
+                setTimeout(() => svgContainer.classList.add('translate-x-[-4px]'), 50);
+
+                feedbackIcon.innerHTML = '<i data-lucide="x" class="w-6 h-6"></i>';
+                feedbackIcon.className = 'w-10 h-10 rounded-full flex items-center justify-center mr-3 text-white bg-red-500 shadow-md';
+                feedbackTitle.textContent = 'ยังไม่ใช่สัญลักษณ์นี้!';
+                feedbackTitle.className = 'font-heading font-bold text-lg text-red-700';
+                feedbackDesc.textContent = `จุดที่คุณคลิกยังไม่ตรงกับสัญลักษณ์ "${currentMission.title}" ลองสังเกตหาดูใหม่ครับ`;
+                
+                document.getElementById('btn-next').innerHTML = 'ลองหาใหม่อีกครั้ง';
+                document.getElementById('btn-next').onclick = () => {
+                    feedbackArea.classList.add('hidden');
+                    feedbackArea.classList.remove('flex');
+                };
+            }
+
+            feedbackArea.classList.remove('hidden');
+            feedbackArea.classList.add('flex');
+            lucide.createIcons();
+        }
+
+        function showHint() {
+            if (simulationComplete) return;
+            const currentMission = missions[currentMissionIndex];
+            document.getElementById('mission-hint').textContent = `💡 คำใบ้: ${currentMission.hintText}`;
+            
+            // ทำให้สัญลักษณ์เป้าหมายกระพริบ
+            document.getElementById(currentMission.id).classList.add('hint-active');
+            hintActive = true;
+        }
+
+        function nextMission() {
+            currentMissionIndex++;
+            renderMission();
+        }
+
+        function finishSimulation() {
+            simulationComplete = true;
+            document.getElementById('simulation-screen').classList.add('hidden');
+            document.getElementById('simulation-screen').classList.remove('flex');
+            
+            document.getElementById('completion-screen').classList.remove('hidden');
+            document.getElementById('completion-screen').classList.add('flex');
+            
+            document.getElementById('final-mistakes').innerHTML = `${mistakes} <span class="text-xl text-red-500">ครั้ง</span>`;
+        }
+
+        function resetSimulation() {
+            currentMissionIndex = 0;
+            mistakes = 0;
+            simulationComplete = false;
+            document.getElementById('mistake-counter').textContent = `ตอบผิด: ${mistakes} ครั้ง`;
+            
+            // ลบสถานะ found ทั้งหมด
+            document.querySelectorAll('.hotspot').forEach(el => {
+                el.classList.remove('found', 'hint-active');
+            });
+            
+            document.getElementById('completion-screen').classList.add('hidden');
+            document.getElementById('completion-screen').classList.remove('flex');
+            
+            document.getElementById('simulation-screen').classList.remove('hidden');
+            document.getElementById('simulation-screen').classList.add('flex');
+            
+            renderMission();
+        }
+
+        // Initialize App
+        document.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            renderMission();
+        });
+    </script>
+</body>
+</html>
